@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
+import { errorMessage, warmBackend } from "../api/client"
 import { useAuth } from "../auth/AuthContext"
 import GoogleButton from "../auth/GoogleButton"
 import Logo from "../components/Logo"
@@ -14,6 +15,13 @@ export default function Register() {
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
+  // The API sleeps on Render's free plan; a cold start costs 50s+. Login
+  // already pings /health on mount -- Register did not, so the first
+  // registration after an idle period paid the full cold start.
+  useEffect(() => {
+    warmBackend()
+  }, [])
+
   async function handleSubmit(e) {
     e.preventDefault()
     setError("")
@@ -22,9 +30,7 @@ export default function Register() {
       await register(name, email, password)
       navigate("/", { replace: true })
     } catch (err) {
-      setError(
-        err.response?.data?.detail || "Couldn't register. Please try again."
-      )
+      setError(errorMessage(err, "Couldn't register. Please try again."))
     } finally {
       setSubmitting(false)
     }
@@ -36,9 +42,7 @@ export default function Register() {
       await loginWithGoogle(credential)
       navigate("/", { replace: true })
     } catch (err) {
-      setError(
-        err.response?.data?.detail || "Google sign-in failed. Please try again."
-      )
+      setError(errorMessage(err, "Google sign-in failed. Please try again."))
     }
   }
 
